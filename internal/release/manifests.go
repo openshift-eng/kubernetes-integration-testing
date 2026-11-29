@@ -86,18 +86,14 @@ func (rm *ReleaseManifests) Version() string {
 	return rm.ver
 }
 
+// SplitCRDs splits manifests into CRDs and everything else. Payloads
+// carry several feature-set variants of the same CRD name; all of them
+// are kept, and the feature-set filter picks the matching one.
 func SplitCRDs(manifests []Manifest) (crds, rest []Manifest) {
-	seen := make(map[string]int)
 	for _, m := range manifests {
 		gvk := m.Obj.GroupVersionKind()
 		if strings.HasSuffix(gvk.Group, "apiextensions.k8s.io") && gvk.Kind == "CustomResourceDefinition" {
-			name := m.Obj.GetName()
-			if idx, ok := seen[name]; ok {
-				crds[idx] = m
-			} else {
-				seen[name] = len(crds)
-				crds = append(crds, m)
-			}
+			crds = append(crds, m)
 		} else {
 			rest = append(rest, m)
 		}
