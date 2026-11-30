@@ -228,13 +228,16 @@ func TestFSWatcherDebounceCollapsesSameCollection(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	w := NewFSWatcher(dir, slog.New(slog.DiscardHandler), testDebounce)
+	// A generous window: the writes must provably land inside one
+	// debounce window, which small sleeps cannot guarantee on loaded
+	// CI runners.
+	const debounce = 250 * time.Millisecond
+	w := NewFSWatcher(dir, slog.New(slog.DiscardHandler), debounce)
 	ch, err := w.Start(ctx)
 	require.NoError(t, err)
 
 	for i := range 5 {
 		require.NoError(t, os.WriteFile(filepath.Join(collDir, "a.yaml"), []byte("v"+string(rune('1'+i))), 0644))
-		time.Sleep(2 * time.Millisecond)
 	}
 
 	ev := nextEvent(t, ch)
@@ -244,7 +247,7 @@ func TestFSWatcherDebounceCollapsesSameCollection(t *testing.T) {
 	select {
 	case ev := <-ch:
 		t.Fatalf("expected no more events, got %+v", ev)
-	case <-time.After(testDebounce * 3):
+	case <-time.After(debounce * 2):
 	}
 }
 
@@ -341,7 +344,6 @@ func TestFSWatcherChangeThenRemoveEndsInRemove(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, os.WriteFile(filepath.Join(collDir, "f.yaml"), []byte("v2"), 0644))
-	time.Sleep(2 * time.Millisecond)
 	require.NoError(t, os.RemoveAll(collDir))
 
 	ev := nextEvent(t, ch)
@@ -362,7 +364,6 @@ func TestFSWatcherRemoveThenRecreateEndsInChange(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, os.RemoveAll(collDir))
-	time.Sleep(2 * time.Millisecond)
 	require.NoError(t, os.MkdirAll(collDir, 0755))
 
 	// Create is immediate for the recreate.
