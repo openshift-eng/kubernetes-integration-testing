@@ -10,9 +10,9 @@ import (
 	"time"
 
 	pb "github.com/openshift-eng/kubernetes-integration-testing/api/grpc"
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/k8s/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/cluster"
-	"github.com/openshift-eng/kubernetes-integration-testing/pkg/naming"
+	"github.com/openshift-eng/kubernetes-integration-testing/api/naming"
 )
 
 type server struct {

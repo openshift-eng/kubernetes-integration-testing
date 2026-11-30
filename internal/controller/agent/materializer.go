@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/k8s/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/agent/bundle"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/collection"
 	agentrbac "github.com/openshift-eng/kubernetes-integration-testing/internal/controller/agent/rbac"

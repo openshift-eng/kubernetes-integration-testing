@@ -7,7 +7,17 @@ DEFAULT_ARCH="${DEFAULT_ARCH:-amd64}"
 LDFLAGS="${LDFLAGS} -X ${GO_PKG}/pkg/version.Raw=${GIT_TAG} -X ${GO_PKG}/pkg/version.DefaultArch=${DEFAULT_ARCH}"
 
 if [ "${IS_CONTAINER}" != "" ] || [ "${OPENSHIFT_CI}" != "" ]; then
-    go test -ldflags "${LDFLAGS}" ./... "${@}"
+    # The repository is a multi-module workspace: the root module and
+    # the nested api and client modules are tested in turn. Version
+    # ldflags only exist in the root module (pkg/version).
+    for module in . ./api ./client; do
+        echo "==> testing ${module}"
+        if [ "${module}" = "." ]; then
+            (cd "${module}" && go test -ldflags "${LDFLAGS}" ./... "${@}")
+        else
+            (cd "${module}" && go test ./... "${@}")
+        fi
+    done
 else
     podman run --rm \
         --env IS_CONTAINER=TRUE \

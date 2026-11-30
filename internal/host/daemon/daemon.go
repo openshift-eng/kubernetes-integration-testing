@@ -14,7 +14,7 @@ import (
 
 	pb "github.com/openshift-eng/kubernetes-integration-testing/api/grpc"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/cluster"
-	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/daemonstate"
+	"github.com/openshift-eng/kubernetes-integration-testing/api/daemonstate"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/imageref"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/store"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/podman"

@@ -14,12 +14,12 @@ import (
 
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/cluster"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/daemon"
-	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/daemonstate"
+	"github.com/openshift-eng/kubernetes-integration-testing/api/daemonstate"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/provider/kind"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/provider/kwok"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/store"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/podman"
-	"github.com/openshift-eng/kubernetes-integration-testing/pkg/client"
+	"github.com/openshift-eng/kubernetes-integration-testing/client"
 )
 
 var foreground bool

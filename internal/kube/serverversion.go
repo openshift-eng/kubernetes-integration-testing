@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/openshift-eng/kubernetes-integration-testing/api/kubeversion"
 )
 
 var (
@@ -36,7 +38,7 @@ func ServerKubeVersion(ctx context.Context, clients *Clients) (string, error) {
 // normalizeServerVersion canonicalizes the API server gitVersion,
 // dropping any build metadata.
 func normalizeServerVersion(gitVersion string) (string, error) {
-	v, err := ParseVersion(strings.SplitN(gitVersion, "+", 2)[0])
+	v, err := kubeversion.ParseVersion(strings.SplitN(gitVersion, "+", 2)[0])
 	if err != nil || !v.IsExact() {
 		return "", fmt.Errorf("unexpected API server version %q", gitVersion)
 	}

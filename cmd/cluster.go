@@ -9,7 +9,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/openshift-eng/kubernetes-integration-testing/pkg/client"
+	"github.com/openshift-eng/kubernetes-integration-testing/client"
 )
 
 var (

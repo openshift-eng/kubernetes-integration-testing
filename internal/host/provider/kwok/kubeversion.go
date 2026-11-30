@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
+	"github.com/openshift-eng/kubernetes-integration-testing/api/kubeversion"
 )
 
 // resolveKubeVersion returns the exact Kubernetes version to run for
 // the requested version: an exact one is used as is, a partial one
 // resolves to the latest patch release of that minor.
 func resolveKubeVersion(ctx context.Context, requested string) (string, error) {
-	v, err := kube.ParseVersion(requested)
+	v, err := kubeversion.ParseVersion(requested)
 	if err != nil {
 		return "", fmt.Errorf("parsing kube version: %w", err)
 	}
@@ -28,7 +28,7 @@ func resolveKubeVersion(ctx context.Context, requested string) (string, error) {
 
 // fetchStableRelease returns the latest patch release of a minor, per
 // the Kubernetes release channel.
-var fetchStableRelease = func(ctx context.Context, v kube.Version) (_ string, retErr error) {
+var fetchStableRelease = func(ctx context.Context, v kubeversion.Version) (_ string, retErr error) {
 	url := fmt.Sprintf("https://dl.k8s.io/release/stable-%d.%d.txt", v.Major, v.Minor)
 
 	client := &http.Client{Timeout: 30 * time.Second}
@@ -49,7 +49,7 @@ var fetchStableRelease = func(ctx context.Context, v kube.Version) (_ string, re
 	if err != nil {
 		return "", fmt.Errorf("resolving Kubernetes %s: %w", v, err)
 	}
-	stable, err := kube.ParseVersion(strings.TrimSpace(string(body)))
+	stable, err := kubeversion.ParseVersion(strings.TrimSpace(string(body)))
 	if err != nil || !stable.IsExact() {
 		return "", fmt.Errorf("resolving Kubernetes %s: unexpected response %q", v, strings.TrimSpace(string(body)))
 	}

@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
+	"github.com/openshift-eng/kubernetes-integration-testing/api/kubeversion"
 )
 
 // resolveKubeVersion returns the exact kindest/node version to run for
 // the requested version: an exact one must exist as a published tag, a
 // partial one resolves to the latest published patch of that minor.
 func resolveKubeVersion(ctx context.Context, requested string) (string, error) {
-	v, err := kube.ParseVersion(requested)
+	v, err := kubeversion.ParseVersion(requested)
 	if err != nil {
 		return "", fmt.Errorf("parsing kube version: %w", err)
 	}
@@ -30,12 +30,12 @@ func resolveKubeVersion(ctx context.Context, requested string) (string, error) {
 	return resolveFromTags(v, tags)
 }
 
-func resolveFromTags(requested kube.Version, tags []string) (string, error) {
-	minor := kube.Version{Major: requested.Major, Minor: requested.Minor, Patch: -1}
+func resolveFromTags(requested kubeversion.Version, tags []string) (string, error) {
+	minor := kubeversion.Version{Major: requested.Major, Minor: requested.Minor, Patch: -1}
 
-	var available []kube.Version
+	var available []kubeversion.Version
 	for _, tag := range tags {
-		tv, err := kube.ParseVersion(tag)
+		tv, err := kubeversion.ParseVersion(tag)
 		if err != nil || !tv.IsExact() || !minor.Matches(tv) {
 			continue
 		}
@@ -59,7 +59,7 @@ func resolveFromTags(requested kube.Version, tags []string) (string, error) {
 	return available[len(available)-1].String(), nil
 }
 
-func joinVersions(versions []kube.Version) string {
+func joinVersions(versions []kubeversion.Version) string {
 	ss := make([]string, 0, len(versions))
 	for _, v := range versions {
 		ss = append(ss, v.String())
@@ -76,7 +76,7 @@ type hubTagList struct {
 
 // fetchKindestTags lists the published kindest/node tags for the minor
 // of the requested version.
-func fetchKindestTags(ctx context.Context, requested kube.Version) ([]string, error) {
+func fetchKindestTags(ctx context.Context, requested kubeversion.Version) ([]string, error) {
 	url := fmt.Sprintf("https://hub.docker.com/v2/repositories/kindest/node/tags?name=v%d.%d&page_size=100", requested.Major, requested.Minor)
 
 	client := &http.Client{Timeout: 30 * time.Second}
