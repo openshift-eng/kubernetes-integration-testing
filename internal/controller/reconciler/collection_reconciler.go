@@ -502,7 +502,7 @@ func (r *collectionReconciler) render(rc *v1alpha1.ResourceCollection, kc *v1alp
 
 	// TODO: Platform and NetworkType should come from KitCluster spec.
 	renderCtx := collection.RenderContext{
-		FeatureSet:   kc.Spec.FeatureSet,
+		FeatureSet:   v1alpha1.NormalizeFeatureSet(kc.Spec.FeatureSet),
 		APIServerURL: kc.Status.APIServerURL,
 		Platform:     "None",
 		NetworkType:  "OVNKubernetes",
@@ -580,7 +580,7 @@ func (r *collectionReconciler) applyStatusPatches(ctx context.Context, rc *v1alp
 		Cluster: collcel.ClusterContext{
 			Platform:     "None",
 			APIServerURL: kc.Status.APIServerURL,
-			FeatureSet:   kc.Spec.FeatureSet,
+			FeatureSet:   v1alpha1.NormalizeFeatureSet(kc.Spec.FeatureSet),
 			Version:      r.release.Version(),
 			Image:        kc.Spec.Image,
 		},

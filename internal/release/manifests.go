@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/image"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -110,27 +111,6 @@ func FilterResources(nonCRDs []Manifest, featureSet string, includes []string) (
 	return ns, filterByIncludes(filtered, patterns), nil
 }
 
-func FindFeatureGateStatus(manifests []Manifest, featureSet string) map[string]interface{} {
-	if featureSet == "" {
-		featureSet = "Default"
-	}
-	for _, m := range manifests {
-		if m.Obj.GetKind() != "FeatureGate" || m.Obj.GetName() != "cluster" {
-			continue
-		}
-		annotations := m.Obj.GetAnnotations()
-		fsValue, ok := annotations["release.openshift.io/feature-set"]
-		if !ok || fsValue != featureSet {
-			continue
-		}
-		status, ok := m.Obj.Object["status"].(map[string]interface{})
-		if ok {
-			return status
-		}
-	}
-	return nil
-}
-
 func loadManifests(files map[string]string) ([]Manifest, error) {
 	names := make([]string, 0, len(files))
 	for name := range files {
@@ -203,10 +183,7 @@ func MatchesProfile(annotations map[string]string, featureSet string) bool {
 	if !hasFS {
 		return true
 	}
-	required := featureSet
-	if required == "" {
-		required = "Default"
-	}
+	required := v1alpha1.NormalizeFeatureSet(featureSet)
 	for _, v := range strings.Split(fsValue, ",") {
 		if strings.TrimSpace(v) == required {
 			return true

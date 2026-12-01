@@ -24,6 +24,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -658,6 +659,41 @@ func TestCollectionPlanRequestedAppliesTemplates(t *testing.T) {
 	assert.Equal(t, "Ready", readyCond.Reason)
 
 	assert.Equal(t, []string{"demo"}, dyn.appliedNames)
+}
+
+// TestCollectionRenderDefaultsEmptyFeatureSet verifies that an empty
+// KitCluster featureSet renders as Default. The CRD admission default
+// covers newly created objects; this normalization covers KitClusters
+// persisted before it existed. Release manifests are annotated with the
+// concrete feature set, so an empty value would never match during CEL
+// filtering (findReleaseByProfile) or render a valid FeatureGate spec.
+func TestCollectionRenderDefaultsEmptyFeatureSet(t *testing.T) {
+	rc := &v1alpha1.ResourceCollection{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "fs-coll",
+			Finalizers: []string{collectionFinalizer},
+		},
+		Spec: v1alpha1.ResourceCollectionSpec{
+			Inline: []v1alpha1.InlineTemplate{{Content: `apiVersion: example.com/v1
+kind: Foo
+metadata:
+  name: fs
+spec:
+  value: "{{ .FeatureSet }}"
+`}},
+		},
+	}
+	plan := planWithStepPhase("fs-plan", "fs-coll", v1alpha1.StepRequested)
+
+	clients, dyn := recordingClients()
+	kubeClient := newCollectionClient(t, rc, plan, readyKitCluster("test-cluster"))
+	reconcileCollectionWith(t, kubeClient, clients, "fs-coll")
+
+	require.Len(t, dyn.appliedObjects, 1)
+	value, found, err := unstructured.NestedString(dyn.appliedObjects[0].Object, "spec", "value")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "Default", value, "empty featureSet must render as Default")
 }
 
 // TestCollectionApplyFailureKeepsReady verifies that a failing apply is

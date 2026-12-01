@@ -51,6 +51,7 @@ spec:
               defaultCA:
                 type: string
               featureSet:
+                default: Default
                 enum:
                 - Default
                 - TechPreviewNoUpgrade
