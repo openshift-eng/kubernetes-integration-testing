@@ -8,9 +8,9 @@ LDFLAGS="${LDFLAGS} -X ${GO_PKG}/pkg/version.Raw=${GIT_TAG} -X ${GO_PKG}/pkg/ver
 
 if [ "${IS_CONTAINER}" != "" ] || [ "${OPENSHIFT_CI}" != "" ]; then
     # The repository is a multi-module workspace: the root module and
-    # the nested api and client modules are tested in turn. Version
+    # the nested api and daemon modules are tested in turn. Version
     # ldflags only exist in the root module (pkg/version).
-    for module in . ./api ./client; do
+    for module in . ./api ./daemon; do
         echo "==> testing ${module}"
         if [ "${module}" = "." ]; then
             (cd "${module}" && go test -ldflags "${LDFLAGS}" ./... "${@}")

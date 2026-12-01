@@ -1,18 +1,19 @@
 package daemon
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
 	"time"
 
-	pb "github.com/openshift-eng/kubernetes-integration-testing/api/grpc"
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
+	pb "github.com/openshift-eng/kubernetes-integration-testing/daemon/grpc"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/cluster"
-	"github.com/openshift-eng/kubernetes-integration-testing/api/naming"
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/naming"
 )
 
 type server struct {
@@ -22,15 +23,49 @@ type server struct {
 	shutdown       func()
 }
 
-func (s *server) CreateCluster(ctx context.Context, req *pb.CreateClusterRequest) (*pb.CreateClusterResponse, error) {
-	var kc v1alpha1.KitCluster
-	dec := json.NewDecoder(bytes.NewReader(req.GetManifest()))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&kc); err != nil {
-		return nil, fmt.Errorf("parsing KitCluster manifest: %w", err)
+// kitClusterFromSpec materializes the KitCluster resource from what the
+// client asked for, validating the request on the way: the daemon is
+// the only authority on what it accepts.
+func kitClusterFromSpec(spec *pb.ClusterSpec) (v1alpha1.KitCluster, error) {
+	if spec == nil {
+		return v1alpha1.KitCluster{}, fmt.Errorf("cluster spec is required")
 	}
 
-	if err := naming.ValidateClusterName(kc.Spec.ClusterName); err != nil {
+	if err := naming.ValidateClusterName(spec.GetName()); err != nil {
+		return v1alpha1.KitCluster{}, err
+	}
+
+	// The CRD only accepts the canonical v-prefixed form, so "1.36" is
+	// normalized rather than rejected.
+	kubeVersion := spec.GetKubeVersion()
+	if kubeVersion != "" {
+		v, err := kube.ParseVersion(kubeVersion)
+		if err != nil {
+			return v1alpha1.KitCluster{}, fmt.Errorf("invalid kube version %q: expected vMAJOR.MINOR[.PATCH], e.g. v1.36 or v1.36.4", kubeVersion)
+		}
+		kubeVersion = v.String()
+	}
+
+	return v1alpha1.KitCluster{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: v1alpha1.GroupVersion.String(),
+			Kind:       "KitCluster",
+		},
+		ObjectMeta: metav1.ObjectMeta{Name: v1alpha1.KitClusterName},
+		Spec: v1alpha1.KitClusterSpec{
+			ClusterName: spec.GetName(),
+			Provider:    spec.GetProvider(),
+			Image:       spec.GetImage(),
+			KubeVersion: kubeVersion,
+			FeatureSet:  spec.GetFeatureSet(),
+			Workers:     int(spec.GetWorkers()),
+		},
+	}, nil
+}
+
+func (s *server) CreateCluster(ctx context.Context, req *pb.CreateClusterRequest) (*pb.CreateClusterResponse, error) {
+	kc, err := kitClusterFromSpec(req.GetCluster())
+	if err != nil {
 		return nil, err
 	}
 

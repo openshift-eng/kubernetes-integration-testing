@@ -1,8 +1,8 @@
 #!/bin/sh
 set -e
 
-API_DIR="internal/api/v1alpha1"
-CRD_DIR="internal/manifests"
+API_DIR="api/v1alpha1"
+CRD_DIR="api/manifests"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 

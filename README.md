@@ -120,13 +120,19 @@ kubectl logs -n openshift-machine-config-operator <pod-name>
 
 ### Using kit from Go
 
-The CLI is a thin wrapper over the public client module,
-`github.com/openshift-eng/kubernetes-integration-testing/client`. It
-connects to the daemon (starting it if needed) and offers the same
+The CLI is a thin wrapper over the public client package,
+`github.com/openshift-eng/kubernetes-integration-testing/daemon/client`.
+Add it with:
+
+```bash
+go get github.com/openshift-eng/kubernetes-integration-testing/daemon/client@main
+```
+
+It connects to the daemon (starting it if needed) and offers the same
 operations:
 
 ```go
-import "github.com/openshift-eng/kubernetes-integration-testing/client"
+import "github.com/openshift-eng/kubernetes-integration-testing/daemon/client"
 
 c, err := client.Connect(ctx)
 if err != nil {
@@ -157,10 +163,47 @@ daemon: set `KIT_BINARY` or pass `client.WithBinary(path)`.
 
 ## Module layout
 
-The repository is a multi-module workspace: `api` holds the contract
-shared by the daemon and its clients, `client` is the client library,
-and the root module holds the daemon, CLI, controller and agent. A
-single tag on the repository root versions all modules.
+The repository is a multi-module workspace.
+
+| Module | Holds | Depends on |
+| --- | --- | --- |
+| `daemon` | The daemon's public surface: the gRPC API it serves (`daemon/grpc`), the on-disk state layout that locates a running instance (`daemon/state`), and the client that drives it (`daemon/client`). No validation rules, no Kubernetes dependencies. | — |
+| `api` | The kit CR types (`KitCluster`, `DeploymentPlan`, `ResourceCollection`, `Agent`...) and the CRD manifests generated from them. | Kubernetes API machinery |
+| root | The daemon implementation, CLI, controller and agent. | both of the above |
+
+The split exists so that consuming the client stays cheap: a test suite
+that imports it pulls grpc and little else instead of client-go,
+controller-runtime and the rest of the Kubernetes API machinery.
+
+Suites that want to author kit CRs with Go types instead of YAML can
+additionally import `api`, which is where the Kubernetes dependencies
+come from, and serialize the result through `client.FromBytes`.
+
+Neither published module depends on another module of this repository,
+and that is deliberate. An intra-repository dependency would have to
+name a version, which a local `replace` never provides, so consumers
+would need release tags to resolve it. As it stands they can fetch
+straight from a branch, which matches how kit is shipped:
+
+```bash
+go get github.com/openshift-eng/kubernetes-integration-testing/daemon/client@main
+go get github.com/openshift-eng/kubernetes-integration-testing/api@main
+```
+
+The root module is wired to the other two with local `replace`
+directives so it always builds from the working tree. Nothing outside
+this repository consumes it, so the placeholder versions those replaces
+produce never reach anyone.
+
+The daemon validates every request it serves, and the client forwards
+arguments untouched rather than checking them itself. Nothing the daemon
+decides, such as which cluster names and Kubernetes versions are
+accepted, is duplicated client-side, so a client and a daemon built from
+different revisions can never disagree about what is valid.
+
+Each module forbids the ones it must not depend on by replacing them
+with a path that does not exist, so an accidental import fails with an
+explicit error instead of quietly reaching consumers.
 
 ## Architecture
 

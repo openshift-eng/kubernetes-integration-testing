@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/collection"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"

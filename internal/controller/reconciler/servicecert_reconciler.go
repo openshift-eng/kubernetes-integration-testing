@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/cert"
 
 	corev1 "k8s.io/api/core/v1"
@@ -100,7 +100,7 @@ func (r *serviceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 func (r *serviceReconciler) resolveCA(ctx context.Context) (string, bool) {
 	var kc v1alpha1.KitCluster
-	if err := r.client.Get(ctx, client.ObjectKey{Name: "cluster"}, &kc); err != nil {
+	if err := r.client.Get(ctx, client.ObjectKey{Name: v1alpha1.KitClusterName}, &kc); err != nil {
 		return cert.DefaultCAName, false
 	}
 	caName := kc.Status.DefaultCA

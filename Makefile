@@ -1,6 +1,6 @@
 all: build
 
-MODULES := . ./api ./client
+MODULES := . ./api ./daemon
 
 .PHONY: all build build-kit build-controller build-agent test lint clean verify verify-generate generate go-deps image image-dev release-gh
 

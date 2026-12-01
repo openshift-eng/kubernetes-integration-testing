@@ -3,7 +3,7 @@ package rbac
 import (
 	"sort"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/collection"
 
 	rbacv1 "k8s.io/api/rbac/v1"

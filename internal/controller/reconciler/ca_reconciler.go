@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/bootstrap"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/cert"
 
@@ -191,7 +191,7 @@ func (r *caReconciler) handleDeletion(ctx context.Context, ca *v1alpha1.Certific
 
 func (r *caReconciler) isDefaultCA(ctx context.Context, name string) (bool, error) {
 	var kc v1alpha1.KitCluster
-	if err := r.client.Get(ctx, client.ObjectKey{Name: "cluster"}, &kc); err != nil {
+	if err := r.client.Get(ctx, client.ObjectKey{Name: v1alpha1.KitClusterName}, &kc); err != nil {
 		return false, err
 	}
 	return kc.Status.DefaultCA == name, nil
