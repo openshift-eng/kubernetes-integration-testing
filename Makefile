@@ -2,7 +2,7 @@ all: build
 
 MODULES := . ./api ./daemon
 
-.PHONY: all build build-kit build-controller build-agent test lint clean verify verify-generate generate go-deps image image-dev release-gh
+.PHONY: all build build-kit build-controller build-agent test lint clean verify verify-generate verify-deps generate go-deps image image-dev release-gh
 
 build:
 	hack/build.sh
@@ -30,7 +30,10 @@ verify-generate:
 	hack/verify-protobuf.sh
 	hack/verify-codegen.sh
 
-verify: lint test verify-generate
+verify-deps:
+	hack/verify-deps.sh
+
+verify: lint test verify-generate verify-deps
 
 clean:
 	rm -rf bin/
