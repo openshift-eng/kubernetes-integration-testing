@@ -120,13 +120,13 @@ kubectl logs -n openshift-machine-config-operator <pod-name>
 
 ### Using kit from Go
 
-The CLI is a thin wrapper over the public client package,
-`github.com/openshift-eng/kubernetes-integration-testing/pkg/client`. It
+The CLI is a thin wrapper over the public client module,
+`github.com/openshift-eng/kubernetes-integration-testing/client`. It
 connects to the daemon (starting it if needed) and offers the same
 operations:
 
 ```go
-import "github.com/openshift-eng/kubernetes-integration-testing/pkg/client"
+import "github.com/openshift-eng/kubernetes-integration-testing/client"
 
 c, err := client.Connect(ctx)
 if err != nil {
@@ -154,6 +154,13 @@ context to bound the wait.
 Programs that are not the kit binary itself (for example test binaries)
 must tell the client where to find the kit executable to spawn the
 daemon: set `KIT_BINARY` or pass `client.WithBinary(path)`.
+
+## Module layout
+
+The repository is a multi-module workspace: `api` holds the contract
+shared by the daemon and its clients, `client` is the client library,
+and the root module holds the daemon, CLI, controller and agent. A
+single tag on the repository root versions all modules.
 
 ## Architecture
 

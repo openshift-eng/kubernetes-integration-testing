@@ -1,5 +1,7 @@
 all: build
 
+MODULES := . ./api ./client
+
 .PHONY: all build build-kit build-controller build-agent test lint clean verify verify-generate generate go-deps image image-dev release-gh
 
 build:
@@ -34,9 +36,7 @@ clean:
 	rm -rf bin/
 
 go-deps:
-	go mod tidy
-	go mod vendor
-	go mod verify
+	for module in $(MODULES); do (cd $$module && go mod tidy && go mod vendor && go mod verify); done
 
 release-gh:
 	hack/release-gh.sh

@@ -1,8 +1,8 @@
 #!/bin/sh
 set -ex
 
-API_DIR="api/k8s/v1alpha1"
-CRD_OUTPUT="api/manifests"
+API_DIR="internal/api/v1alpha1"
+CRD_OUTPUT="internal/manifests"
 
 if [ "${IS_CONTAINER}" != "" ] || [ "${OPENSHIFT_CI}" != "" ]; then
     go tool controller-gen \

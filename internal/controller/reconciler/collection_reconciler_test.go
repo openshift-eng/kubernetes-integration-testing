@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/openshift-eng/kubernetes-integration-testing/api/k8s/v1alpha1"
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/collection"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/controller/reconciler"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"

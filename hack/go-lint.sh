@@ -2,7 +2,12 @@
 set -ex
 
 if [ "${IS_CONTAINER}" != "" ] || [ "${OPENSHIFT_CI}" != "" ]; then
-    golangci-lint run "${@}"
+    # The repository is a multi-module workspace: lint the root module
+    # and the nested api and client modules in turn.
+    for module in . ./api ./client; do
+        echo "==> linting ${module}"
+        (cd "${module}" && golangci-lint run "${@}")
+    done
 else
     podman run --rm \
         --env IS_CONTAINER=TRUE \
