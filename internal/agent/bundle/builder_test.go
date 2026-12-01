@@ -15,7 +15,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/collection"
 )
 

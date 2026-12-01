@@ -3,8 +3,8 @@ set -ex
 
 if [ "${IS_CONTAINER}" != "" ] || [ "${OPENSHIFT_CI}" != "" ]; then
     # The repository is a multi-module workspace: lint the root module
-    # and the nested api and client modules in turn.
-    for module in . ./api ./client; do
+    # and the nested api and daemon modules in turn.
+    for module in . ./api ./daemon; do
         echo "==> linting ${module}"
         (cd "${module}" && golangci-lint run "${@}")
     done

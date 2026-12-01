@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/cert"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/controller/common"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/release"

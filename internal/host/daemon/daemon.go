@@ -12,9 +12,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	pb "github.com/openshift-eng/kubernetes-integration-testing/api/grpc"
+	pb "github.com/openshift-eng/kubernetes-integration-testing/daemon/grpc"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/cluster"
-	"github.com/openshift-eng/kubernetes-integration-testing/api/daemonstate"
+	"github.com/openshift-eng/kubernetes-integration-testing/daemon/state"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/imageref"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/store"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/podman"
@@ -24,13 +24,13 @@ import (
 type ProviderFactory func(ctx context.Context, log *slog.Logger) cluster.Provider
 
 type Daemon struct {
-	paths    daemonstate.Paths
+	paths    state.Paths
 	manager  cluster.Manager
 	log      *slog.Logger
 	shutdown func()
 }
 
-func New(paths daemonstate.Paths, manager cluster.Manager, log *slog.Logger, shutdown func()) *Daemon {
+func New(paths state.Paths, manager cluster.Manager, log *slog.Logger, shutdown func()) *Daemon {
 	return &Daemon{paths: paths, manager: manager, log: log, shutdown: shutdown}
 }
 
@@ -38,7 +38,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	pidPath := d.paths.Pid()
 	sockPath := d.paths.Socket()
 
-	if err := daemonstate.WritePid(d.paths, os.Getpid()); err != nil {
+	if err := state.WritePid(d.paths, os.Getpid()); err != nil {
 		return err
 	}
 	defer func() {
@@ -100,7 +100,7 @@ func controllerImageRef() (imageref.Requested, error) {
 	return imageref.ParseRequested(raw)
 }
 
-func Start(ctx context.Context, paths daemonstate.Paths, appStore store.Store, podmanClient podman.Client, factories map[string]ProviderFactory) error {
+func Start(ctx context.Context, paths state.Paths, appStore store.Store, podmanClient podman.Client, factories map[string]ProviderFactory) error {
 	if err := os.MkdirAll(paths.Root, 0o700); err != nil {
 		return fmt.Errorf("creating state directory: %w", err)
 	}
@@ -129,7 +129,7 @@ func Start(ctx context.Context, paths daemonstate.Paths, appStore store.Store, p
 	// a second one started concurrently fails here instead of racing the
 	// first one for the pid file and the socket. The kernel releases the
 	// lock if the process dies.
-	instanceLock, err := daemonstate.AcquireInstanceLock(paths)
+	instanceLock, err := state.AcquireInstanceLock(paths)
 	if err != nil {
 		return err
 	}

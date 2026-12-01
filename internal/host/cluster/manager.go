@@ -8,12 +8,12 @@ import (
 	"sync"
 	"time"
 
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/bootstrap"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/imageref"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/pullsecret"
-	"github.com/openshift-eng/kubernetes-integration-testing/api/naming"
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/naming"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -253,13 +253,13 @@ func (cm *clusterManager) deleteKitCluster(ctx context.Context, c Cluster, name 
 		return err
 	}
 
-	if err := dynClient.Resource(kitClusterGVR).Delete(ctx, "cluster", metav1.DeleteOptions{}); err != nil {
+	if err := dynClient.Resource(kitClusterGVR).Delete(ctx, v1alpha1.KitClusterName, metav1.DeleteOptions{}); err != nil {
 		return fmt.Errorf("deleting KitCluster CR: %w", err)
 	}
 
 	cm.log.Info("waiting for KitCluster deletion (finalizer teardown)", "cluster", name)
 	return wait.PollUntilContextTimeout(ctx, 200*time.Millisecond, 30*time.Second, true, func(ctx context.Context) (bool, error) {
-		_, err := dynClient.Resource(kitClusterGVR).Get(ctx, "cluster", metav1.GetOptions{})
+		_, err := dynClient.Resource(kitClusterGVR).Get(ctx, v1alpha1.KitClusterName, metav1.GetOptions{})
 		if err != nil {
 			return true, nil
 		}

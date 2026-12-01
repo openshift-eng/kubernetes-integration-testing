@@ -8,11 +8,12 @@ tool (
 	sigs.k8s.io/controller-tools/cmd/controller-gen
 )
 
-// The api and client modules are consumed through local replaces, so a
-// single tag at the repository root versions all modules at once.
+// Always built from the working tree. Nothing outside this repository
+// consumes the root module, so the placeholder versions these replaces
+// produce never reach anyone.
 replace (
 	github.com/openshift-eng/kubernetes-integration-testing/api => ./api
-	github.com/openshift-eng/kubernetes-integration-testing/client => ./client
+	github.com/openshift-eng/kubernetes-integration-testing/daemon => ./daemon
 )
 
 require (
@@ -23,7 +24,7 @@ require (
 	github.com/google/cel-go v0.29.2
 	github.com/google/go-containerregistry v0.22.1
 	github.com/openshift-eng/kubernetes-integration-testing/api v0.0.0-00010101000000-000000000000
-	github.com/openshift-eng/kubernetes-integration-testing/client v0.0.0-00010101000000-000000000000
+	github.com/openshift-eng/kubernetes-integration-testing/daemon v0.0.0-00010101000000-000000000000
 	github.com/spf13/afero v1.15.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1

@@ -14,12 +14,12 @@ import (
 
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/cluster"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/daemon"
-	"github.com/openshift-eng/kubernetes-integration-testing/api/daemonstate"
+	"github.com/openshift-eng/kubernetes-integration-testing/daemon/state"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/provider/kind"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/provider/kwok"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/store"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/podman"
-	"github.com/openshift-eng/kubernetes-integration-testing/client"
+	"github.com/openshift-eng/kubernetes-integration-testing/daemon/client"
 )
 
 var foreground bool
@@ -44,7 +44,7 @@ var startCmd = &cobra.Command{
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
 
-			paths, err := daemonstate.DefaultPaths()
+			paths, err := state.DefaultPaths()
 			if err != nil {
 				return err
 			}

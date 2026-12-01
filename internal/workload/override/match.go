@@ -1,7 +1,7 @@
 package override
 
 import (
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 
 	corev1 "k8s.io/api/core/v1"
 )

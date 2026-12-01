@@ -7,8 +7,8 @@ import (
 	"net"
 
 	"github.com/go-logr/logr"
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/internal/api/v1alpha1"
-	"github.com/openshift-eng/kubernetes-integration-testing/internal/manifests"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
+	"github.com/openshift-eng/kubernetes-integration-testing/api/manifests"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/agent/bundle"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/bootstrap"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/cert"
