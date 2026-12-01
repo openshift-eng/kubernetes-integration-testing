@@ -666,7 +666,8 @@ func TestCollectionPlanRequestedAppliesTemplates(t *testing.T) {
 // covers newly created objects; this normalization covers KitClusters
 // persisted before it existed. Release manifests are annotated with the
 // concrete feature set, so an empty value would never match during CEL
-// filtering (findReleaseByProfile) or render a valid FeatureGate spec.
+// filtering (findReleaseByProfile). The FeatureGate template separately
+// maps Default to the empty string that its OpenShift CRD requires.
 func TestCollectionRenderDefaultsEmptyFeatureSet(t *testing.T) {
 	rc := &v1alpha1.ResourceCollection{
 		ObjectMeta: metav1.ObjectMeta{

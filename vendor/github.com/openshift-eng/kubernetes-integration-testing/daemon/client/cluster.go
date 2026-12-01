@@ -57,7 +57,8 @@ func WithKubeVersion(version string) CreateOption {
 	return func(o *createOptions) { o.kubeVersion = version }
 }
 
-// WithFeatureSet sets the feature set (Default, TechPreviewNoUpgrade).
+// WithFeatureSet sets the feature set (Default, TechPreviewNoUpgrade,
+// DevPreviewNoUpgrade, OKD).
 func WithFeatureSet(featureSet string) CreateOption {
 	return func(o *createOptions) { o.featureSet = featureSet }
 }

@@ -44,7 +44,11 @@ type KitClusterSpec struct {
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="kubeVersion is immutable"
 	KubeVersion string `json:"kubeVersion,omitempty"`
 
-	// +kubebuilder:validation:Enum=Default;TechPreviewNoUpgrade
+	// featureSet selects the OpenShift feature set. CustomNoUpgrade is
+	// deliberately not supported: the payload carries no FeatureGate
+	// status variant for it, and the spec has no way to list custom
+	// gates (customNoUpgrade).
+	// +kubebuilder:validation:Enum=Default;TechPreviewNoUpgrade;DevPreviewNoUpgrade;OKD
 	// +kubebuilder:default="Default"
 	FeatureSet string `json:"featureSet,omitempty"`
 
