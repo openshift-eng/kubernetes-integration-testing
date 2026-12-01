@@ -45,12 +45,25 @@ type KitClusterSpec struct {
 	KubeVersion string `json:"kubeVersion,omitempty"`
 
 	// +kubebuilder:validation:Enum=Default;TechPreviewNoUpgrade
+	// +kubebuilder:default="Default"
 	FeatureSet string `json:"featureSet,omitempty"`
 
 	// +kubebuilder:validation:Minimum=0
 	Workers int `json:"workers,omitempty"`
 
 	DefaultCA string `json:"defaultCA,omitempty"`
+}
+
+// FeatureSetDefault is the feature set in effect when spec.featureSet
+// is left empty.
+const FeatureSetDefault = "Default"
+
+// NormalizeFeatureSet maps an empty feature set to FeatureSetDefault.
+func NormalizeFeatureSet(fs string) string {
+	if fs == "" {
+		return FeatureSetDefault
+	}
+	return fs
 }
 
 const (

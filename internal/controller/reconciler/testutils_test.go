@@ -79,10 +79,11 @@ func (f *fakeCRDClient) Delete(_ context.Context, name string, _ metav1.DeleteOp
 // or patched object. applyErr, when set, makes every create and patch
 // fail.
 type recordingDynClient struct {
-	applied      []string
-	appliedNames []string
-	history      *applyHistory
-	applyErr     error
+	applied        []string
+	appliedNames   []string
+	appliedObjects []*unstructured.Unstructured
+	history        *applyHistory
+	applyErr       error
 }
 
 func (r *recordingDynClient) Resource(resource schema.GroupVersionResource) dynamic.NamespaceableResourceInterface {
@@ -104,9 +105,7 @@ func (r *recordingResource) Create(_ context.Context, obj *unstructured.Unstruct
 	if r.rec.applyErr != nil {
 		return nil, r.rec.applyErr
 	}
-	r.rec.applied = append(r.rec.applied, obj.GetKind())
-	r.rec.appliedNames = append(r.rec.appliedNames, obj.GetName())
-	r.rec.history.ops = append(r.rec.history.ops, "dyn:"+obj.GetKind()+"/"+obj.GetName())
+	r.rec.recordApplied(obj)
 	return obj, nil
 }
 
@@ -136,10 +135,17 @@ func (r *recordingResource) Patch(_ context.Context, _ string, _ types.PatchType
 	if err := obj.UnmarshalJSON(body); err != nil {
 		return nil, err
 	}
-	r.rec.applied = append(r.rec.applied, obj.GetKind())
-	r.rec.appliedNames = append(r.rec.appliedNames, obj.GetName())
-	r.rec.history.ops = append(r.rec.history.ops, "dyn:"+obj.GetKind()+"/"+obj.GetName())
+	r.rec.recordApplied(&obj)
 	return &obj, nil
+}
+
+// recordApplied registers an applied object with its kind, name and
+// full content.
+func (r *recordingDynClient) recordApplied(obj *unstructured.Unstructured) {
+	r.applied = append(r.applied, obj.GetKind())
+	r.appliedNames = append(r.appliedNames, obj.GetName())
+	r.appliedObjects = append(r.appliedObjects, obj.DeepCopy())
+	r.history.ops = append(r.history.ops, "dyn:"+obj.GetKind()+"/"+obj.GetName())
 }
 func (r *recordingResource) Apply(context.Context, string, *unstructured.Unstructured, metav1.ApplyOptions, ...string) (*unstructured.Unstructured, error) {
 	return nil, nil
