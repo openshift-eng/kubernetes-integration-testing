@@ -179,7 +179,7 @@ func init() {
 	clusterCreateCmd.Flags().IntVar(&clusterWorkers, "workers", 1, "number of worker nodes")
 	clusterCreateCmd.Flags().StringVar(&clusterImage, "image", "", "release image to deploy operators from")
 	clusterCreateCmd.Flags().StringVar(&clusterKubeVersion, "kube-version", "", "Kubernetes version of the cluster control plane, e.g. v1.36 or v1.36.4")
-	clusterCreateCmd.Flags().StringVar(&clusterFeatureSet, "feature-set", "", "feature set (Default, TechPreviewNoUpgrade)")
+	clusterCreateCmd.Flags().StringVar(&clusterFeatureSet, "feature-set", "", "feature set (Default, TechPreviewNoUpgrade, DevPreviewNoUpgrade, OKD)")
 	clusterCreateCmd.Flags().StringArrayVarP(&clusterFiles, "file", "f", nil, "kit CR manifest file, directory, or '-' for stdin; may be repeated")
 	clusterCreateCmd.Flags().BoolVar(&clusterNoWait, "no-wait", false, "apply resources but do not wait for them to become ready")
 	clusterCreateCmd.Flags().DurationVar(&clusterTimeout, "timeout", 10*time.Minute, "time bound for applying resources and waiting for them to become ready")

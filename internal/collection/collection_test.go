@@ -201,6 +201,51 @@ func TestRenderTemplateValues(t *testing.T) {
 	}
 }
 
+// TestRenderFeatureGateOCPFeatureSet verifies that the FeatureGate
+// template maps the kit feature set to the value its OpenShift CRD
+// accepts: payload annotations (and the KitCluster API) spell the
+// default feature set "Default", but the FeatureGate CRD represents it
+// as the empty string, so rendering "Default" would be rejected.
+func TestRenderFeatureGateOCPFeatureSet(t *testing.T) {
+	coll, err := Load("openshift-default", nil, stubCertFuncMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, fs := range []string{"Default", ""} {
+		result, err := coll.Render(RenderContext{
+			FeatureSet:   fs,
+			APIServerURL: "https://127.0.0.1:6443",
+			Platform:     "None",
+			NetworkType:  "OVNKubernetes",
+			Values:       map[string]any{"serviceNetwork": []any{"10.128.0.0/14"}},
+		})
+		if err != nil {
+			t.Fatalf("rendering with featureSet %q: %v", fs, err)
+		}
+
+		var featureGate *unstructured.Unstructured
+		for _, obj := range result.Objects {
+			if obj.GetKind() == "FeatureGate" {
+				featureGate = obj
+			}
+		}
+		if featureGate == nil {
+			t.Fatalf("FeatureGate not rendered for featureSet %q", fs)
+		}
+		got, found, err := unstructured.NestedString(featureGate.Object, "spec", "featureSet")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !found {
+			t.Errorf("spec.featureSet must be present for featureSet %q: the CRD forbids removing it once set", fs)
+		}
+		if got != "" {
+			t.Errorf("FeatureGate featureSet = %q for kit featureSet %q, want empty string", got, fs)
+		}
+	}
+}
+
 func TestRenderUserTemplate(t *testing.T) {
 	userFS := fstest.MapFS{
 		"templated/resource.yaml": &fstest.MapFile{Data: []byte(`apiVersion: v1

@@ -3,4 +3,4 @@ kind: FeatureGate
 metadata:
   name: cluster
 spec:
-  featureSet: "{{ .FeatureSet }}"
+  featureSet: '{{ if ne .FeatureSet "Default" }}{{ .FeatureSet }}{{ end }}'

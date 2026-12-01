@@ -52,9 +52,16 @@ spec:
                 type: string
               featureSet:
                 default: Default
+                description: |-
+                  featureSet selects the OpenShift feature set. CustomNoUpgrade is
+                  deliberately not supported: the payload carries no FeatureGate
+                  status variant for it, and the spec has no way to list custom
+                  gates (customNoUpgrade).
                 enum:
                 - Default
                 - TechPreviewNoUpgrade
+                - DevPreviewNoUpgrade
+                - OKD
                 type: string
               image:
                 type: string
