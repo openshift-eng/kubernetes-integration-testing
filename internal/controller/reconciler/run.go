@@ -7,8 +7,8 @@ import (
 	"net"
 
 	"github.com/go-logr/logr"
-	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/api/manifests"
+	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/agent/bundle"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/bootstrap"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/cert"
@@ -21,8 +21,8 @@ import (
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/release"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -37,13 +37,14 @@ func Start(ctx context.Context, log *slog.Logger, bd *bootstrap.BootstrapData, c
 		clients.Extensions.ApiextensionsV1().CustomResourceDefinitions(),
 		clients.Dynamic,
 		clients.Discovery,
+		kube.StartupBackoff,
 		log,
 	)
 	if err := installer.Install(ctx, manifests.FS); err != nil {
 		return fmt.Errorf("installing manifests: %w", err)
 	}
 
-	if err := ensureBootstrapResources(ctx, clients, bd, log); err != nil {
+	if err := ensureBootstrapResources(ctx, clients, bd, kube.StartupBackoff, log); err != nil {
 		return fmt.Errorf("ensuring bootstrap resources: %w", err)
 	}
 
@@ -105,19 +106,24 @@ func Start(ctx context.Context, log *slog.Logger, bd *bootstrap.BootstrapData, c
 	return nil
 }
 
-func ensureBootstrapResources(ctx context.Context, clients *kube.Clients, bd *bootstrap.BootstrapData, log *slog.Logger) error {
-	if err := clients.Client.Create(ctx, bd.KitCluster); err != nil {
-		if !apierrors.IsAlreadyExists(err) {
-			return fmt.Errorf("creating KitCluster CR: %w", err)
-		}
+func ensureBootstrapResources(ctx context.Context, clients *kube.Clients, bd *bootstrap.BootstrapData, backoff wait.Backoff, log *slog.Logger) error {
+	created, err := kube.CreateIfAbsent(ctx, clients.Client, log, backoff, bd.KitCluster)
+	if err != nil {
+		return fmt.Errorf("creating KitCluster CR: %w", err)
+	}
+
+	if !created {
 		var existing v1alpha1.KitCluster
-		if err := clients.Client.Get(ctx, client.ObjectKeyFromObject(bd.KitCluster), &existing); err != nil {
+		if err := kube.Retry(ctx, log, backoff, "get KitCluster "+bd.KitCluster.Name, func(ctx context.Context) error {
+			return clients.Client.Get(ctx, client.ObjectKeyFromObject(bd.KitCluster), &existing)
+		}); err != nil {
 			return fmt.Errorf("reading existing KitCluster CR: %w", err)
 		}
 		if existing.Spec.ClusterName != bd.KitCluster.Spec.ClusterName {
 			return fmt.Errorf("KitCluster CR already exists with clusterName %q, expected %q", existing.Spec.ClusterName, bd.KitCluster.Spec.ClusterName)
 		}
 	}
+
 	log.Info("ensured KitCluster CR", "clusterName", bd.KitCluster.Spec.ClusterName)
 	return nil
 }
@@ -202,9 +208,10 @@ func NewCACallback(c client.Client, log *slog.Logger) func(string, *cert.CA) {
 				Validity:   metav1.Duration{Duration: ca.Cert.NotAfter.Sub(ca.Cert.NotBefore)},
 			},
 		}
-		if err := c.Create(context.Background(), cr); err != nil && !apierrors.IsAlreadyExists(err) {
+		created, err := kube.CreateIfAbsent(context.Background(), c, log, kube.StartupBackoff, cr)
+		if err != nil {
 			log.Error("creating CertificateAuthority CR from provider callback", "ca", name, "error", err)
-		} else {
+		} else if created {
 			log.Info("created CertificateAuthority CR from provider callback", "ca", name)
 		}
 	}

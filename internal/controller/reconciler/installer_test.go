@@ -3,6 +3,7 @@ package reconciler_test
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -57,7 +58,7 @@ metadata:
 	crdFake := newFakeCRDClient(history)
 	dynFake := &recordingDynClient{history: history}
 
-	installer := reconciler.NewManifestInstaller(crdFake, dynFake, &fakeDiscovery{}, slog.Default())
+	installer := reconciler.NewManifestInstaller(crdFake, dynFake, &fakeDiscovery{}, testBackoff, slog.Default())
 
 	if err := installer.Install(context.Background(), fsys); err != nil {
 		t.Fatal(err)
@@ -113,7 +114,7 @@ metadata:
 	crdFake := newFakeCRDClient(history)
 	dynFake := &recordingDynClient{history: history}
 
-	installer := reconciler.NewManifestInstaller(crdFake, dynFake, &fakeDiscovery{}, slog.Default())
+	installer := reconciler.NewManifestInstaller(crdFake, dynFake, &fakeDiscovery{}, testBackoff, slog.Default())
 
 	if err := installer.Install(context.Background(), fsys); err != nil {
 		t.Fatal(err)
@@ -133,11 +134,80 @@ metadata:
 	}
 }
 
+func TestInstallRetriesTransientAPIFailures(t *testing.T) {
+	crdYAML := `apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+spec:
+  group: example.com
+  names:
+    kind: Foo
+    plural: foos
+  scope: Cluster
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+`
+	fsys := fstest.MapFS{"00-crd.yaml": {Data: []byte(crdYAML)}}
+
+	history := &applyHistory{}
+	crdFake := &flakyCRDClient{CRDClient: newFakeCRDClient(history), failures: 2}
+
+	installer := reconciler.NewManifestInstaller(crdFake, &recordingDynClient{history: history}, &fakeDiscovery{}, testBackoff, slog.Default())
+
+	if err := installer.Install(context.Background(), fsys); err != nil {
+		t.Fatalf("transient failures should be retried: %v", err)
+	}
+	if len(history.ops) != 1 || history.ops[0] != "crd:foos.example.com" {
+		t.Errorf("expected the CRD to be applied once, got %v", history.ops)
+	}
+}
+
+func TestInstallFailsWhenAPIKeepsFailing(t *testing.T) {
+	crdYAML := `apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+spec:
+  group: example.com
+  names:
+    kind: Foo
+    plural: foos
+  scope: Cluster
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+`
+	fsys := fstest.MapFS{"00-crd.yaml": {Data: []byte(crdYAML)}}
+
+	history := &applyHistory{}
+	crdFake := &flakyCRDClient{CRDClient: newFakeCRDClient(history), failures: 1000}
+
+	installer := reconciler.NewManifestInstaller(crdFake, &recordingDynClient{history: history}, &fakeDiscovery{}, testBackoff, slog.Default())
+
+	err := installer.Install(context.Background(), fsys)
+	if err == nil {
+		t.Fatal("expected the install to fail once the budget is exhausted")
+	}
+	if !strings.Contains(err.Error(), "error resolving resource") {
+		t.Errorf("expected the last API error to surface, got %v", err)
+	}
+}
+
 func TestInstallEmptyFS(t *testing.T) {
 	fsys := fstest.MapFS{}
 
 	history := &applyHistory{}
-	installer := reconciler.NewManifestInstaller(newFakeCRDClient(history), &recordingDynClient{history: history}, &fakeDiscovery{}, slog.Default())
+	installer := reconciler.NewManifestInstaller(newFakeCRDClient(history), &recordingDynClient{history: history}, &fakeDiscovery{}, testBackoff, slog.Default())
 
 	if err := installer.Install(context.Background(), fsys); err != nil {
 		t.Fatalf("empty fs should not error: %v", err)
