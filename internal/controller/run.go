@@ -21,7 +21,10 @@ import (
 )
 
 func Run(ctx context.Context, log *slog.Logger, cfg common.Config) error {
-	bd, err := bootstrap.Load(ctx, cfg.KubeConfig)
+	bd, err := kube.RetryValue(ctx, log, kube.StartupBackoff, "load bootstrap config",
+		func(ctx context.Context) (*bootstrap.BootstrapData, error) {
+			return bootstrap.Load(ctx, cfg.KubeConfig)
+		})
 	if err != nil {
 		return fmt.Errorf("loading bootstrap config: %w", err)
 	}

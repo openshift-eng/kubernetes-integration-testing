@@ -9,7 +9,10 @@ package reconciler_test
 
 import (
 	"context"
+	"errors"
+	"time"
 
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/controller/reconciler"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -18,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
@@ -32,9 +36,36 @@ func recordingClients() (*kube.Clients, *recordingDynClient) {
 	return &kube.Clients{Dynamic: dyn, Discovery: &fakeDiscovery{}}, dyn
 }
 
+// testBackoff retries a few times without slowing the tests down.
+var testBackoff = wait.Backoff{Duration: time.Millisecond, Factor: 1, Steps: 5}
+
 // applyHistory is shared between fakes to record the global apply order across clients.
 type applyHistory struct {
 	ops []string
+}
+
+// flakyCRDClient fails the first failures calls of each verb, then delegates.
+type flakyCRDClient struct {
+	reconciler.CRDClient
+	failures int
+	gets     int
+	creates  int
+}
+
+func (f *flakyCRDClient) Get(ctx context.Context, name string, opts metav1.GetOptions) (*apiextensionsv1.CustomResourceDefinition, error) {
+	f.gets++
+	if f.gets <= f.failures {
+		return nil, apierrors.NewInternalError(errors.New("error resolving resource"))
+	}
+	return f.CRDClient.Get(ctx, name, opts)
+}
+
+func (f *flakyCRDClient) Create(ctx context.Context, crd *apiextensionsv1.CustomResourceDefinition, opts metav1.CreateOptions) (*apiextensionsv1.CustomResourceDefinition, error) {
+	f.creates++
+	if f.creates <= f.failures {
+		return nil, apierrors.NewInternalError(errors.New("error resolving resource"))
+	}
+	return f.CRDClient.Create(ctx, crd, opts)
 }
 
 type fakeCRDClient struct {

@@ -2,13 +2,14 @@ package reconciler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"sort"
-	"time"
 
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/dynutil"
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -25,6 +26,7 @@ type ManifestInstaller struct {
 	crdClient CRDClient
 	dynClient dynamic.Interface
 	disc      discovery.DiscoveryInterface
+	backoff   wait.Backoff
 	log       *slog.Logger
 }
 
@@ -34,8 +36,10 @@ const (
 	kindVAPBinding = "ValidatingAdmissionPolicyBinding"
 )
 
-func NewManifestInstaller(crdClient CRDClient, dynClient dynamic.Interface, disc discovery.DiscoveryInterface, log *slog.Logger) *ManifestInstaller {
-	return &ManifestInstaller{crdClient: crdClient, dynClient: dynClient, disc: disc, log: log}
+// NewManifestInstaller builds an installer that applies manifests and waits
+// for CRDs to be established, retrying both with the given backoff.
+func NewManifestInstaller(crdClient CRDClient, dynClient dynamic.Interface, disc discovery.DiscoveryInterface, backoff wait.Backoff, log *slog.Logger) *ManifestInstaller {
+	return &ManifestInstaller{crdClient: crdClient, dynClient: dynClient, disc: disc, backoff: backoff, log: log}
 }
 
 func (i *ManifestInstaller) Install(ctx context.Context, fsys fs.FS) error {
@@ -131,20 +135,27 @@ func (i *ManifestInstaller) applyCRD(ctx context.Context, raw []byte, filename s
 		return "", fmt.Errorf("parsing %s: %w", filename, err)
 	}
 
-	existing, err := i.crdClient.Get(ctx, crd.Name, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		if _, err := i.crdClient.Create(ctx, &crd, metav1.CreateOptions{}); err != nil {
-			return "", fmt.Errorf("creating CRD %s: %w", crd.Name, err)
+	err := kube.Retry(ctx, i.log, i.backoff, "apply CRD "+crd.Name, func(ctx context.Context) error {
+		existing, err := i.crdClient.Get(ctx, crd.Name, metav1.GetOptions{})
+		if apierrors.IsNotFound(err) {
+			if _, err := i.crdClient.Create(ctx, &crd, metav1.CreateOptions{}); err != nil {
+				return fmt.Errorf("creating CRD %s: %w", crd.Name, err)
+			}
+			i.log.Info("installed CRD", "name", crd.Name)
+			return nil
 		}
-		i.log.Info("installed CRD", "name", crd.Name)
-	} else if err != nil {
-		return "", fmt.Errorf("getting CRD %s: %w", crd.Name, err)
-	} else {
+		if err != nil {
+			return fmt.Errorf("getting CRD %s: %w", crd.Name, err)
+		}
 		crd.ResourceVersion = existing.ResourceVersion
 		if _, err := i.crdClient.Update(ctx, &crd, metav1.UpdateOptions{}); err != nil {
-			return "", fmt.Errorf("updating CRD %s: %w", crd.Name, err)
+			return fmt.Errorf("updating CRD %s: %w", crd.Name, err)
 		}
 		i.log.Info("updated CRD", "name", crd.Name)
+		return nil
+	})
+	if err != nil {
+		return "", err
 	}
 
 	return crd.Name, nil
@@ -152,10 +163,13 @@ func (i *ManifestInstaller) applyCRD(ctx context.Context, raw []byte, filename s
 
 func (i *ManifestInstaller) waitEstablished(ctx context.Context, names []string) error {
 	for _, name := range names {
-		if err := wait.PollUntilContextTimeout(ctx, 100*time.Millisecond, 2*time.Minute, true, func(ctx context.Context) (bool, error) {
+		var lastErr error
+		if err := wait.ExponentialBackoffWithContext(ctx, i.backoff, func(ctx context.Context) (bool, error) {
 			got, err := i.crdClient.Get(ctx, name, metav1.GetOptions{})
 			if err != nil {
-				return false, err
+				// Keep polling: the API server may still be settling.
+				lastErr = err
+				return false, nil
 			}
 			for _, c := range got.Status.Conditions {
 				if c.Type == apiextensionsv1.Established && c.Status == apiextensionsv1.ConditionTrue {
@@ -164,7 +178,7 @@ func (i *ManifestInstaller) waitEstablished(ctx context.Context, names []string)
 			}
 			return false, nil
 		}); err != nil {
-			return fmt.Errorf("waiting for CRD %s: %w", name, err)
+			return fmt.Errorf("waiting for CRD %s: %w", name, errors.Join(lastErr, err))
 		}
 	}
 	return nil
@@ -176,16 +190,18 @@ func (i *ManifestInstaller) applyResource(ctx context.Context, raw []byte, filen
 		return fmt.Errorf("parsing %s: %w", filename, err)
 	}
 
-	groupResources, err := restmapper.GetAPIGroupResources(i.disc)
-	if err != nil {
-		return fmt.Errorf("discovering API resources: %w", err)
-	}
-	mapper := restmapper.NewDiscoveryRESTMapper(groupResources)
+	return kube.Retry(ctx, i.log, i.backoff, "apply "+obj.GetKind()+" "+obj.GetName(), func(ctx context.Context) error {
+		groupResources, err := restmapper.GetAPIGroupResources(i.disc)
+		if err != nil {
+			return fmt.Errorf("discovering API resources: %w", err)
+		}
+		mapper := restmapper.NewDiscoveryRESTMapper(groupResources)
 
-	applied, err := dynutil.ApplyWithMapper(ctx, i.dynClient, mapper, &obj)
-	if err != nil {
-		return fmt.Errorf("applying %s %s: %w", obj.GetKind(), obj.GetName(), err)
-	}
-	i.log.Info("installed manifest", "kind", applied.GetKind(), "name", applied.GetName())
-	return nil
+		applied, err := dynutil.ApplyWithMapper(ctx, i.dynClient, mapper, &obj)
+		if err != nil {
+			return fmt.Errorf("applying %s %s: %w", obj.GetKind(), obj.GetName(), err)
+		}
+		i.log.Info("installed manifest", "kind", applied.GetKind(), "name", applied.GetName())
+		return nil
+	})
 }

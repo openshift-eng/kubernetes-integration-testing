@@ -909,13 +909,13 @@ func (r *collectionReconciler) ensureResourceCollection(ctx context.Context, nam
 		ObjectMeta: metav1.ObjectMeta{Name: name},
 		Spec:       *spec,
 	}
-	if err := r.client.Create(ctx, rc); err != nil {
-		if apierrors.IsAlreadyExists(err) {
-			return nil
-		}
+	created, err := kube.CreateIfAbsent(ctx, r.client, r.log, kube.StartupBackoff, rc)
+	if err != nil {
 		return err
 	}
-	r.log.Info("auto-created ResourceCollection", "name", name)
+	if created {
+		r.log.Info("auto-created ResourceCollection", "name", name)
+	}
 	return nil
 }
 
