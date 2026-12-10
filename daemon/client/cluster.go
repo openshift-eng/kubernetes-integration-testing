@@ -30,6 +30,7 @@ type createOptions struct {
 	kubeVersion string
 	featureSet  string
 	workers     int
+	labels      map[string]string
 	pullSecret  string
 	resources   []ResourceSource
 	wait        bool
@@ -66,6 +67,11 @@ func WithFeatureSet(featureSet string) CreateOption {
 // WithWorkers sets the number of worker nodes. Defaults to 1.
 func WithWorkers(workers int) CreateOption {
 	return func(o *createOptions) { o.workers = workers }
+}
+
+// WithLabels sets the cluster labels.
+func WithLabels(labels map[string]string) CreateOption {
+	return func(o *createOptions) { o.labels = labels }
 }
 
 // WithPullSecret sets the path of the pull secret file.
@@ -126,6 +132,7 @@ func (c *Client) Create(ctx context.Context, opts ...CreateOption) (*Cluster, er
 			KubeVersion: o.kubeVersion,
 			FeatureSet:  o.featureSet,
 			Workers:     int32(o.workers),
+			Labels:      o.labels,
 		},
 		PullSecret:     o.pullSecret,
 		Resources:      resources,
@@ -148,13 +155,27 @@ func (c *Client) Destroy(ctx context.Context, name string) error {
 	return nil
 }
 
-// List returns the names of the clusters managed by the daemon.
-func (c *Client) List(ctx context.Context) ([]string, error) {
-	resp, err := c.pb.ListClusters(ctx, &pb.ListClustersRequest{})
+// ClusterInfo is one cluster known to the daemon: its name and the
+// labels it was created with.
+type ClusterInfo struct {
+	// Name is the cluster name.
+	Name string
+	// Labels are the labels the cluster was created with.
+	Labels map[string]string
+}
+
+// List returns the clusters the daemon manages that match the label
+// selector. An empty selector matches everything.
+func (c *Client) List(ctx context.Context, selector string) ([]ClusterInfo, error) {
+	resp, err := c.pb.ListClusters(ctx, &pb.ListClustersRequest{Selector: selector})
 	if err != nil {
 		return nil, err
 	}
-	return resp.GetNames(), nil
+	infos := make([]ClusterInfo, 0, len(resp.GetClusters()))
+	for _, ci := range resp.GetClusters() {
+		infos = append(infos, ClusterInfo{Name: ci.GetName(), Labels: ci.GetLabels()})
+	}
+	return infos, nil
 }
 
 // KubeconfigPath returns the path of the kubeconfig file of the cluster

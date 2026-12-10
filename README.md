@@ -68,6 +68,15 @@ There are two providers: **kwok** (lightweight, simulated control plane) and **k
 
 Both providers accept `--kube-version` to pin the Kubernetes version of the cluster control plane, either a minor (e.g. `v1.36`) or an exact version (e.g. `v1.36.4`). The version the control plane ends up running is reported in `KitCluster.status.kubeVersion`.
 
+#### Labels
+
+`--label key=value` (repeatable) tags a cluster, so it can be selected later:
+
+```bash
+./bin/kit cluster create test-cluster --label env=ci --label team=mco
+./bin/kit cluster list -l team=mco --show-labels
+```
+
 ### Deploying operators
 
 Operator deployment is driven by `KitCluster` spec and `DeploymentPlan` resources. The simplest path is passing the release image and the kit CRs (deployment plans, resource collections) directly to `create`: the cluster comes up with everything applied and ready, in one command.

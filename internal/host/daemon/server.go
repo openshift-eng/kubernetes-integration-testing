@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"time"
 
@@ -46,12 +47,19 @@ func kitClusterFromSpec(spec *pb.ClusterSpec) (v1alpha1.KitCluster, error) {
 		kubeVersion = v.String()
 	}
 
+	if err := naming.ValidateLabels(spec.GetLabels()); err != nil {
+		return v1alpha1.KitCluster{}, err
+	}
+
 	return v1alpha1.KitCluster{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: v1alpha1.GroupVersion.String(),
 			Kind:       "KitCluster",
 		},
-		ObjectMeta: metav1.ObjectMeta{Name: v1alpha1.KitClusterName},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   v1alpha1.KitClusterName,
+			Labels: maps.Clone(spec.GetLabels()),
+		},
 		Spec: v1alpha1.KitClusterSpec{
 			ClusterName: spec.GetName(),
 			Provider:    spec.GetProvider(),
@@ -118,12 +126,20 @@ func (s *server) DestroyCluster(ctx context.Context, req *pb.DestroyClusterReque
 	return &pb.DestroyClusterResponse{}, nil
 }
 
-func (s *server) ListClusters(_ context.Context, _ *pb.ListClustersRequest) (*pb.ListClustersResponse, error) {
-	return &pb.ListClustersResponse{Names: s.clusterManager.List()}, nil
+func (s *server) ListClusters(_ context.Context, req *pb.ListClustersRequest) (*pb.ListClustersResponse, error) {
+	selector, err := cluster.ParseLabelSelector(req.GetSelector())
+	if err != nil {
+		return nil, err
+	}
+	resp := &pb.ListClustersResponse{}
+	for _, info := range s.clusterManager.List(selector) {
+		resp.Clusters = append(resp.Clusters, &pb.ClusterInfo{Name: info.Name, Labels: info.Labels})
+	}
+	return resp, nil
 }
 
 func (s *server) GetClusterKubeConfig(_ context.Context, req *pb.GetClusterKubeConfigRequest) (*pb.GetClusterKubeConfigResponse, error) {
-	c, _, ok := s.clusterManager.Get(req.GetName())
+	c, ok := s.clusterManager.Get(req.GetName())
 	if !ok {
 		return nil, fmt.Errorf("cluster %q not found", req.GetName())
 	}

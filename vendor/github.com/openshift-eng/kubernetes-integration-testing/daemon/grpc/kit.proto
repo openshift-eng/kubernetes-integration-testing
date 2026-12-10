@@ -21,6 +21,7 @@ message ClusterSpec {
   string kube_version = 4;
   string feature_set = 5;
   int32 workers = 6;
+  map<string, string> labels = 7;
 }
 
 message CreateClusterRequest {
@@ -49,10 +50,18 @@ message DestroyClusterRequest {
 
 message DestroyClusterResponse {}
 
-message ListClustersRequest {}
+message ListClustersRequest {
+  // selector filters by label, kubectl-style, e.g. "env=ci,team".
+  string selector = 1;
+}
 
 message ListClustersResponse {
-  repeated string names = 1;
+  repeated ClusterInfo clusters = 1;
+}
+
+message ClusterInfo {
+  string name = 1;
+  map<string, string> labels = 2;
 }
 
 message GetClusterKubeConfigRequest {

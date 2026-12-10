@@ -31,6 +31,7 @@ type ClusterSpec struct {
 	KubeVersion   string                 `protobuf:"bytes,4,opt,name=kube_version,json=kubeVersion,proto3" json:"kube_version,omitempty"`
 	FeatureSet    string                 `protobuf:"bytes,5,opt,name=feature_set,json=featureSet,proto3" json:"feature_set,omitempty"`
 	Workers       int32                  `protobuf:"varint,6,opt,name=workers,proto3" json:"workers,omitempty"`
+	Labels        map[string]string      `protobuf:"bytes,7,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -105,6 +106,13 @@ func (x *ClusterSpec) GetWorkers() int32 {
 		return x.Workers
 	}
 	return 0
+}
+
+func (x *ClusterSpec) GetLabels() map[string]string {
+	if x != nil {
+		return x.Labels
+	}
+	return nil
 }
 
 type CreateClusterRequest struct {
@@ -314,7 +322,9 @@ func (*DestroyClusterResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListClustersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// selector filters by label, kubectl-style, e.g. "env=ci,team".
+	Selector      string `protobuf:"bytes,1,opt,name=selector,proto3" json:"selector,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -349,9 +359,16 @@ func (*ListClustersRequest) Descriptor() ([]byte, []int) {
 	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{5}
 }
 
+func (x *ListClustersRequest) GetSelector() string {
+	if x != nil {
+		return x.Selector
+	}
+	return ""
+}
+
 type ListClustersResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Names         []string               `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
+	Clusters      []*ClusterInfo         `protobuf:"bytes,1,rep,name=clusters,proto3" json:"clusters,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -386,9 +403,61 @@ func (*ListClustersResponse) Descriptor() ([]byte, []int) {
 	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *ListClustersResponse) GetNames() []string {
+func (x *ListClustersResponse) GetClusters() []*ClusterInfo {
 	if x != nil {
-		return x.Names
+		return x.Clusters
+	}
+	return nil
+}
+
+type ClusterInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Labels        map[string]string      `protobuf:"bytes,2,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClusterInfo) Reset() {
+	*x = ClusterInfo{}
+	mi := &file_daemon_grpc_kit_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClusterInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClusterInfo) ProtoMessage() {}
+
+func (x *ClusterInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_daemon_grpc_kit_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClusterInfo.ProtoReflect.Descriptor instead.
+func (*ClusterInfo) Descriptor() ([]byte, []int) {
+	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ClusterInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ClusterInfo) GetLabels() map[string]string {
+	if x != nil {
+		return x.Labels
 	}
 	return nil
 }
@@ -403,7 +472,7 @@ type GetClusterKubeConfigRequest struct {
 
 func (x *GetClusterKubeConfigRequest) Reset() {
 	*x = GetClusterKubeConfigRequest{}
-	mi := &file_daemon_grpc_kit_proto_msgTypes[7]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +484,7 @@ func (x *GetClusterKubeConfigRequest) String() string {
 func (*GetClusterKubeConfigRequest) ProtoMessage() {}
 
 func (x *GetClusterKubeConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_daemon_grpc_kit_proto_msgTypes[7]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +497,7 @@ func (x *GetClusterKubeConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClusterKubeConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetClusterKubeConfigRequest) Descriptor() ([]byte, []int) {
-	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{7}
+	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetClusterKubeConfigRequest) GetName() string {
@@ -455,7 +524,7 @@ type GetClusterKubeConfigResponse struct {
 
 func (x *GetClusterKubeConfigResponse) Reset() {
 	*x = GetClusterKubeConfigResponse{}
-	mi := &file_daemon_grpc_kit_proto_msgTypes[8]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -467,7 +536,7 @@ func (x *GetClusterKubeConfigResponse) String() string {
 func (*GetClusterKubeConfigResponse) ProtoMessage() {}
 
 func (x *GetClusterKubeConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_daemon_grpc_kit_proto_msgTypes[8]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -480,7 +549,7 @@ func (x *GetClusterKubeConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClusterKubeConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetClusterKubeConfigResponse) Descriptor() ([]byte, []int) {
-	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{8}
+	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetClusterKubeConfigResponse) GetPath() string {
@@ -505,7 +574,7 @@ type ShutdownRequest struct {
 
 func (x *ShutdownRequest) Reset() {
 	*x = ShutdownRequest{}
-	mi := &file_daemon_grpc_kit_proto_msgTypes[9]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +586,7 @@ func (x *ShutdownRequest) String() string {
 func (*ShutdownRequest) ProtoMessage() {}
 
 func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_daemon_grpc_kit_proto_msgTypes[9]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +599,7 @@ func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownRequest.ProtoReflect.Descriptor instead.
 func (*ShutdownRequest) Descriptor() ([]byte, []int) {
-	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{9}
+	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{10}
 }
 
 type ShutdownResponse struct {
@@ -541,7 +610,7 @@ type ShutdownResponse struct {
 
 func (x *ShutdownResponse) Reset() {
 	*x = ShutdownResponse{}
-	mi := &file_daemon_grpc_kit_proto_msgTypes[10]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +622,7 @@ func (x *ShutdownResponse) String() string {
 func (*ShutdownResponse) ProtoMessage() {}
 
 func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_daemon_grpc_kit_proto_msgTypes[10]
+	mi := &file_daemon_grpc_kit_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,14 +635,14 @@ func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownResponse.ProtoReflect.Descriptor instead.
 func (*ShutdownResponse) Descriptor() ([]byte, []int) {
-	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{10}
+	return file_daemon_grpc_kit_proto_rawDescGZIP(), []int{11}
 }
 
 var File_daemon_grpc_kit_proto protoreflect.FileDescriptor
 
 const file_daemon_grpc_kit_proto_rawDesc = "" +
 	"\n" +
-	"\x15daemon/grpc/kit.proto\x12\x03kit\"\xb1\x01\n" +
+	"\x15daemon/grpc/kit.proto\x12\x03kit\"\xa2\x02\n" +
 	"\vClusterSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x14\n" +
@@ -581,7 +650,11 @@ const file_daemon_grpc_kit_proto_rawDesc = "" +
 	"\fkube_version\x18\x04 \x01(\tR\vkubeVersion\x12\x1f\n" +
 	"\vfeature_set\x18\x05 \x01(\tR\n" +
 	"featureSet\x12\x18\n" +
-	"\aworkers\x18\x06 \x01(\x05R\aworkers\"\xd7\x01\n" +
+	"\aworkers\x18\x06 \x01(\x05R\aworkers\x124\n" +
+	"\x06labels\x18\a \x03(\v2\x1c.kit.ClusterSpec.LabelsEntryR\x06labels\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd7\x01\n" +
 	"\x14CreateClusterRequest\x12\x1f\n" +
 	"\vpull_secret\x18\x02 \x01(\tR\n" +
 	"pullSecret\x12\x1c\n" +
@@ -595,10 +668,17 @@ const file_daemon_grpc_kit_proto_rawDesc = "" +
 	"kubeconfig\"+\n" +
 	"\x15DestroyClusterRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x18\n" +
-	"\x16DestroyClusterResponse\"\x15\n" +
-	"\x13ListClustersRequest\",\n" +
-	"\x14ListClustersResponse\x12\x14\n" +
-	"\x05names\x18\x01 \x03(\tR\x05names\"K\n" +
+	"\x16DestroyClusterResponse\"1\n" +
+	"\x13ListClustersRequest\x12\x1a\n" +
+	"\bselector\x18\x01 \x01(\tR\bselector\"D\n" +
+	"\x14ListClustersResponse\x12,\n" +
+	"\bclusters\x18\x01 \x03(\v2\x10.kit.ClusterInfoR\bclusters\"\x92\x01\n" +
+	"\vClusterInfo\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
+	"\x06labels\x18\x02 \x03(\v2\x1c.kit.ClusterInfo.LabelsEntryR\x06labels\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"K\n" +
 	"\x1bGetClusterKubeConfigRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\bR\acontent\"L\n" +
@@ -626,7 +706,7 @@ func file_daemon_grpc_kit_proto_rawDescGZIP() []byte {
 	return file_daemon_grpc_kit_proto_rawDescData
 }
 
-var file_daemon_grpc_kit_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_daemon_grpc_kit_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_daemon_grpc_kit_proto_goTypes = []any{
 	(*ClusterSpec)(nil),                  // 0: kit.ClusterSpec
 	(*CreateClusterRequest)(nil),         // 1: kit.CreateClusterRequest
@@ -635,28 +715,34 @@ var file_daemon_grpc_kit_proto_goTypes = []any{
 	(*DestroyClusterResponse)(nil),       // 4: kit.DestroyClusterResponse
 	(*ListClustersRequest)(nil),          // 5: kit.ListClustersRequest
 	(*ListClustersResponse)(nil),         // 6: kit.ListClustersResponse
-	(*GetClusterKubeConfigRequest)(nil),  // 7: kit.GetClusterKubeConfigRequest
-	(*GetClusterKubeConfigResponse)(nil), // 8: kit.GetClusterKubeConfigResponse
-	(*ShutdownRequest)(nil),              // 9: kit.ShutdownRequest
-	(*ShutdownResponse)(nil),             // 10: kit.ShutdownResponse
+	(*ClusterInfo)(nil),                  // 7: kit.ClusterInfo
+	(*GetClusterKubeConfigRequest)(nil),  // 8: kit.GetClusterKubeConfigRequest
+	(*GetClusterKubeConfigResponse)(nil), // 9: kit.GetClusterKubeConfigResponse
+	(*ShutdownRequest)(nil),              // 10: kit.ShutdownRequest
+	(*ShutdownResponse)(nil),             // 11: kit.ShutdownResponse
+	nil,                                  // 12: kit.ClusterSpec.LabelsEntry
+	nil,                                  // 13: kit.ClusterInfo.LabelsEntry
 }
 var file_daemon_grpc_kit_proto_depIdxs = []int32{
-	0,  // 0: kit.CreateClusterRequest.cluster:type_name -> kit.ClusterSpec
-	1,  // 1: kit.Daemon.CreateCluster:input_type -> kit.CreateClusterRequest
-	3,  // 2: kit.Daemon.DestroyCluster:input_type -> kit.DestroyClusterRequest
-	5,  // 3: kit.Daemon.ListClusters:input_type -> kit.ListClustersRequest
-	7,  // 4: kit.Daemon.GetClusterKubeConfig:input_type -> kit.GetClusterKubeConfigRequest
-	9,  // 5: kit.Daemon.Shutdown:input_type -> kit.ShutdownRequest
-	2,  // 6: kit.Daemon.CreateCluster:output_type -> kit.CreateClusterResponse
-	4,  // 7: kit.Daemon.DestroyCluster:output_type -> kit.DestroyClusterResponse
-	6,  // 8: kit.Daemon.ListClusters:output_type -> kit.ListClustersResponse
-	8,  // 9: kit.Daemon.GetClusterKubeConfig:output_type -> kit.GetClusterKubeConfigResponse
-	10, // 10: kit.Daemon.Shutdown:output_type -> kit.ShutdownResponse
-	6,  // [6:11] is the sub-list for method output_type
-	1,  // [1:6] is the sub-list for method input_type
-	1,  // [1:1] is the sub-list for extension type_name
-	1,  // [1:1] is the sub-list for extension extendee
-	0,  // [0:1] is the sub-list for field type_name
+	12, // 0: kit.ClusterSpec.labels:type_name -> kit.ClusterSpec.LabelsEntry
+	0,  // 1: kit.CreateClusterRequest.cluster:type_name -> kit.ClusterSpec
+	7,  // 2: kit.ListClustersResponse.clusters:type_name -> kit.ClusterInfo
+	13, // 3: kit.ClusterInfo.labels:type_name -> kit.ClusterInfo.LabelsEntry
+	1,  // 4: kit.Daemon.CreateCluster:input_type -> kit.CreateClusterRequest
+	3,  // 5: kit.Daemon.DestroyCluster:input_type -> kit.DestroyClusterRequest
+	5,  // 6: kit.Daemon.ListClusters:input_type -> kit.ListClustersRequest
+	8,  // 7: kit.Daemon.GetClusterKubeConfig:input_type -> kit.GetClusterKubeConfigRequest
+	10, // 8: kit.Daemon.Shutdown:input_type -> kit.ShutdownRequest
+	2,  // 9: kit.Daemon.CreateCluster:output_type -> kit.CreateClusterResponse
+	4,  // 10: kit.Daemon.DestroyCluster:output_type -> kit.DestroyClusterResponse
+	6,  // 11: kit.Daemon.ListClusters:output_type -> kit.ListClustersResponse
+	9,  // 12: kit.Daemon.GetClusterKubeConfig:output_type -> kit.GetClusterKubeConfigResponse
+	11, // 13: kit.Daemon.Shutdown:output_type -> kit.ShutdownResponse
+	9,  // [9:14] is the sub-list for method output_type
+	4,  // [4:9] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_daemon_grpc_kit_proto_init() }
@@ -670,7 +756,7 @@ func file_daemon_grpc_kit_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_daemon_grpc_kit_proto_rawDesc), len(file_daemon_grpc_kit_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

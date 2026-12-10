@@ -63,3 +63,29 @@ func TestValidateClusterName(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateLabels(t *testing.T) {
+	t.Run("accepts valid labels", func(t *testing.T) {
+		require.NoError(t, ValidateLabels(nil))
+		require.NoError(t, ValidateLabels(map[string]string{
+			"env":              "ci",
+			"example.com/team": "mco",
+			"empty":            "",
+			"mixed":            "Example_Value-1.2",
+		}))
+	})
+
+	t.Run("rejects invalid keys", func(t *testing.T) {
+		assert.Error(t, ValidateLabels(map[string]string{"-leading": "value"}))
+	})
+
+	t.Run("reserves the kit domain", func(t *testing.T) {
+		err := ValidateLabels(map[string]string{"kit.openshift.io/purpose": "value"})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "reserved domain")
+	})
+
+	t.Run("rejects invalid values", func(t *testing.T) {
+		assert.Error(t, ValidateLabels(map[string]string{"key": "a b"}))
+	})
+}

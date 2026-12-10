@@ -113,14 +113,14 @@ func (p *provider) Get(name string) (cluster.Cluster, bool) {
 	return c, ok
 }
 
-func (p *provider) List() []string {
+func (p *provider) List() []cluster.Cluster {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	names := make([]string, 0, len(p.clusters))
-	for name := range p.clusters {
-		names = append(names, name)
+	out := make([]cluster.Cluster, 0, len(p.clusters))
+	for _, c := range p.clusters {
+		out = append(out, c)
 	}
-	return names
+	return out
 }
 
 func (p *provider) Destroy(ctx context.Context, name string) error {
@@ -255,6 +255,10 @@ type kwokCluster struct {
 	ports          *portPool
 	store          store.Store
 	log            *slog.Logger
+}
+
+func (c *kwokCluster) Name() string {
+	return c.name
 }
 
 func (c *kwokCluster) KubeConfig() string {
