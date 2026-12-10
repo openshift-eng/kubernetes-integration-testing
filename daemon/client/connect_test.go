@@ -93,7 +93,7 @@ func TestConnectCleanHome(t *testing.T) {
 	}
 	defer func() { require.NoError(t, c.Close()) }()
 
-	names, err := c.List(ctx)
+	names, err := c.List(ctx, "")
 	require.NoError(t, err)
 	assert.Empty(t, names)
 

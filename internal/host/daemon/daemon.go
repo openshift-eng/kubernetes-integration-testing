@@ -157,7 +157,7 @@ func Start(ctx context.Context, paths state.Paths, appStore store.Store, podmanC
 	)
 
 	resolver := imageref.NewPodmanResolver(podmanClient, controllerImage, log)
-	manager := cluster.NewClusterManager(ctx, log, "kwok", providers, resolver, launcher)
+	manager := cluster.NewClusterManager(ctx, appStore, log, "kwok", providers, resolver, launcher)
 
 	// runCtx is cancelled both by the caller's context (signals) and by
 	// the Shutdown RPC.

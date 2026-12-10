@@ -3,6 +3,9 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -19,6 +22,7 @@ var (
 	clusterImage       string
 	clusterKubeVersion string
 	clusterFeatureSet  string
+	clusterLabels      []string
 	clusterFiles       []string
 	clusterNoWait      bool
 	clusterTimeout     time.Duration
@@ -34,6 +38,11 @@ var clusterCreateCmd = &cobra.Command{
 	Short: "Create a cluster",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		labels, err := parseLabels(clusterLabels)
+		if err != nil {
+			return err
+		}
+
 		// The resource timeout bounds apply and readiness waits; the RPC
 		// gets that plus room for the cluster provisioning itself.
 		ctx, cancel := context.WithTimeout(context.Background(), clusterTimeout+15*time.Minute)
@@ -55,6 +64,9 @@ var clusterCreateCmd = &cobra.Command{
 			client.WithPullSecret(clusterPullSecret),
 			client.WithWait(!clusterNoWait),
 			client.WithTimeout(clusterTimeout),
+		}
+		if len(labels) > 0 {
+			opts = append(opts, client.WithLabels(labels))
 		}
 		if len(clusterFiles) > 0 {
 			opts = append(opts, client.WithResources(client.FromFiles(clusterFiles...)))
@@ -86,12 +98,17 @@ var clusterListCmd = &cobra.Command{
 		}
 		defer closeDaemon(c)
 
-		names, err := c.List(ctx)
+		// The selector travels verbatim: the daemon owns the grammar.
+		clusters, err := c.List(ctx, clusterListSelector)
 		if err != nil {
 			return grpcError(err)
 		}
-		for _, name := range names {
-			fmt.Println(name)
+		for _, cl := range clusters {
+			if clusterListShowLabels {
+				fmt.Printf("%s\t%s\n", cl.Name, formatLabels(cl.Labels))
+				continue
+			}
+			fmt.Println(cl.Name)
 		}
 		return nil
 	},
@@ -138,6 +155,40 @@ func grpcError(err error) error {
 	return err
 }
 
+// parseLabels turns repeated --label flags into a map. Only the shape
+// is checked; the daemon judges what keys and values are valid.
+func parseLabels(pairs []string) (map[string]string, error) {
+	if len(pairs) == 0 {
+		return nil, nil
+	}
+	labels := make(map[string]string, len(pairs))
+	for _, pair := range pairs {
+		key, value, ok := strings.Cut(pair, "=")
+		if !ok || key == "" {
+			return nil, fmt.Errorf("invalid label %q: expected key=value", pair)
+		}
+		labels[key] = value
+	}
+	return labels, nil
+}
+
+// formatLabels renders labels sorted by key.
+func formatLabels(labels map[string]string) string {
+	if len(labels) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(labels))
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		parts = append(parts, key+"="+labels[key])
+	}
+	return strings.Join(parts, ",")
+}
+
+var (
+	clusterListSelector   string
+	clusterListShowLabels bool
+)
+
 var kubeconfigOutput bool
 
 var clusterKubeconfigCmd = &cobra.Command{
@@ -180,9 +231,12 @@ func init() {
 	clusterCreateCmd.Flags().StringVar(&clusterImage, "image", "", "release image to deploy operators from")
 	clusterCreateCmd.Flags().StringVar(&clusterKubeVersion, "kube-version", "", "Kubernetes version of the cluster control plane, e.g. v1.36 or v1.36.4")
 	clusterCreateCmd.Flags().StringVar(&clusterFeatureSet, "feature-set", "", "feature set (Default, TechPreviewNoUpgrade, DevPreviewNoUpgrade, OKD)")
+	clusterCreateCmd.Flags().StringArrayVarP(&clusterLabels, "label", "l", nil, "cluster label as key=value; may be repeated")
 	clusterCreateCmd.Flags().StringArrayVarP(&clusterFiles, "file", "f", nil, "kit CR manifest file, directory, or '-' for stdin; may be repeated")
 	clusterCreateCmd.Flags().BoolVar(&clusterNoWait, "no-wait", false, "apply resources but do not wait for them to become ready")
 	clusterCreateCmd.Flags().DurationVar(&clusterTimeout, "timeout", 10*time.Minute, "time bound for applying resources and waiting for them to become ready")
+	clusterListCmd.Flags().StringVarP(&clusterListSelector, "selector", "l", "", "label selector: comma-separated key=value (or key) terms that must all match")
+	clusterListCmd.Flags().BoolVar(&clusterListShowLabels, "show-labels", false, "print each cluster's labels next to its name")
 	clusterKubeconfigCmd.Flags().BoolVar(&kubeconfigOutput, "output", false, "print kubeconfig content instead of path")
 	clusterCmd.AddCommand(clusterCreateCmd)
 	clusterCmd.AddCommand(clusterDestroyCmd)

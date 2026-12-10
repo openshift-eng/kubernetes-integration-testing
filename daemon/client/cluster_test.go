@@ -247,16 +247,24 @@ func TestDestroy(t *testing.T) {
 
 func TestList(t *testing.T) {
 	fake := &fakeDaemon{
-		listResp: &pb.ListClustersResponse{Names: []string{"a", "b"}},
+		listResp: &pb.ListClustersResponse{
+			Clusters: []*pb.ClusterInfo{
+				{Name: "a", Labels: map[string]string{"env": "ci"}},
+				{Name: "b"},
+			},
+		},
 	}
 	c := newTestClient(fake)
 
-	names, err := c.List(context.Background())
+	clusters, err := c.List(context.Background(), "")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"a", "b"}, names)
+	assert.Equal(t, []ClusterInfo{
+		{Name: "a", Labels: map[string]string{"env": "ci"}},
+		{Name: "b", Labels: nil},
+	}, clusters)
 
 	fake.listErr = status.Error(codes.NotFound, "boom")
-	_, err = c.List(context.Background())
+	_, err = c.List(context.Background(), "")
 	require.Error(t, err)
 	s, ok := status.FromError(err)
 	require.True(t, ok, "gRPC status must be extractable from the returned error")

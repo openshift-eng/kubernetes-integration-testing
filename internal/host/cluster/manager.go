@@ -5,19 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
 	v1alpha1 "github.com/openshift-eng/kubernetes-integration-testing/api/v1alpha1"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/bootstrap"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/imageref"
+	"github.com/openshift-eng/kubernetes-integration-testing/internal/host/store"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/kube"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/pullsecret"
 	"github.com/openshift-eng/kubernetes-integration-testing/internal/naming"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/dynamic"
 )
@@ -25,10 +27,12 @@ import (
 type managedCluster struct {
 	Cluster
 	stopController func()
+	labels         map[string]string
 }
 
 type clusterManager struct {
 	ctx             context.Context
+	store           store.Store
 	imageResolver   imageref.Resolver
 	providers       map[string]Provider
 	defaultProvider string
@@ -39,9 +43,10 @@ type clusterManager struct {
 	log             *slog.Logger
 }
 
-func NewClusterManager(ctx context.Context, log *slog.Logger, defaultProvider string, providers map[string]Provider, imageResolver imageref.Resolver, launcher ControllerLauncher) Manager {
+func NewClusterManager(ctx context.Context, s store.Store, log *slog.Logger, defaultProvider string, providers map[string]Provider, imageResolver imageref.Resolver, launcher ControllerLauncher) Manager {
 	return &clusterManager{
 		ctx:             ctx,
+		store:           s,
 		imageResolver:   imageResolver,
 		providers:       providers,
 		defaultProvider: defaultProvider,
@@ -54,14 +59,16 @@ func NewClusterManager(ctx context.Context, log *slog.Logger, defaultProvider st
 
 func (cm *clusterManager) Recover(ctx context.Context) {
 	for _, p := range cm.providers {
-		for _, name := range p.List() {
+		for _, c := range p.List() {
+			name := c.Name()
 			if ctx.Err() != nil {
 				cm.log.Warn("recover aborted", "cluster", name, "error", ctx.Err())
 				return
 			}
-			c, ok := p.Get(name)
-			if !ok {
-				continue
+
+			meta, err := LoadMetadata(cm.store, name)
+			if err != nil {
+				cm.log.Warn("could not read cluster metadata", "cluster", name, "error", err)
 			}
 
 			// Every cluster is registered with the same force-stop
@@ -73,7 +80,7 @@ func (cm *clusterManager) Recover(ctx context.Context) {
 			}
 
 			cm.mu.Lock()
-			cm.clusters[name] = &managedCluster{Cluster: c, stopController: stop}
+			cm.clusters[name] = &managedCluster{Cluster: c, stopController: stop, labels: meta.Labels}
 			cm.mu.Unlock()
 		}
 	}
@@ -123,8 +130,12 @@ func (cm *clusterManager) Create(ctx context.Context, kc *v1alpha1.KitCluster, p
 	mu.Lock()
 	defer mu.Unlock()
 
-	if _, _, ok := cm.Get(name); ok {
+	if _, ok := cm.Get(name); ok {
 		return nil, fmt.Errorf("cluster %q already exists", name)
+	}
+
+	if err := SaveMetadata(cm.store, name, Metadata{Name: name, Labels: kc.Labels}); err != nil {
+		return nil, err
 	}
 
 	p, err := cm.provider(kc.Spec.Provider)
@@ -199,7 +210,7 @@ func (cm *clusterManager) Create(ctx context.Context, kc *v1alpha1.KitCluster, p
 		return nil, errors.Join(fmt.Errorf("waiting for controller readiness: %w", err), destroyErr)
 	}
 
-	mc := &managedCluster{Cluster: c, stopController: stop}
+	mc := &managedCluster{Cluster: c, stopController: stop, labels: kc.Labels}
 	cm.mu.Lock()
 	cm.clusters[name] = mc
 	cm.mu.Unlock()
@@ -267,21 +278,25 @@ func (cm *clusterManager) deleteKitCluster(ctx context.Context, c Cluster, name 
 	})
 }
 
-func (cm *clusterManager) Get(name string) (Cluster, string, bool) {
-	for pname, p := range cm.providers {
+func (cm *clusterManager) Get(name string) (Cluster, bool) {
+	for _, p := range cm.providers {
 		if c, ok := p.Get(name); ok {
-			return c, pname, true
+			return c, true
 		}
 	}
-	return nil, "", false
+	return nil, false
 }
 
-func (cm *clusterManager) List() []string {
-	all := sets.New[string]()
-	for _, p := range cm.providers {
-		all.Insert(p.List()...)
+func (cm *clusterManager) List(selector LabelSelector) []Info {
+	cm.mu.Lock()
+	defer cm.mu.Unlock()
+	out := make([]Info, 0, len(cm.clusters))
+	for _, name := range slices.Sorted(maps.Keys(cm.clusters)) {
+		if selector.Matches(cm.clusters[name].labels) {
+			out = append(out, Info{Name: name, Labels: cm.clusters[name].labels})
+		}
 	}
-	return sets.List(all)
+	return out
 }
 
 var kitClusterGVR = schema.GroupVersionResource{

@@ -18,6 +18,7 @@ type ControllerConfig struct {
 }
 
 type Cluster interface {
+	Name() string
 	KubeConfig() string
 	CAData() (certPEM, keyPEM []byte, err error)
 	Teardown(ctx context.Context) error
@@ -42,13 +43,18 @@ type Provider interface {
 	Create(ctx context.Context, cluster *v1alpha1.KitCluster, ps *pullsecret.PullSecret) (Cluster, error)
 	Destroy(ctx context.Context, name string) error
 	Get(name string) (Cluster, bool)
-	List() []string
+	List() []Cluster
+}
+
+type Info struct {
+	Name   string
+	Labels map[string]string
 }
 
 type Manager interface {
 	Create(ctx context.Context, kc *v1alpha1.KitCluster, pullSecretPath string) (Cluster, error)
 	Destroy(ctx context.Context, name string) error
-	Get(name string) (Cluster, string, bool)
-	List() []string
+	Get(name string) (Cluster, bool)
+	List(selector LabelSelector) []Info
 	Recover(ctx context.Context)
 }

@@ -1,13 +1,17 @@
 // Package naming owns the cluster naming rules: what the daemon accepts
-// as a cluster name, and the identifiers derived from it. They live
-// daemon-side so no client can disagree with them.
+// as a cluster name, the identifiers derived from it, and the label
+// rules. They live daemon-side so no client can disagree with them.
 package naming
 
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
+
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // MaxClusterNameLength is derived from the longest container name suffix
@@ -37,6 +41,27 @@ func ValidateClusterName(name string) error {
 	}
 	if strings.HasPrefix(name, "kit-") {
 		return fmt.Errorf("invalid cluster name %q: must not start with \"kit-\"", name)
+	}
+	return nil
+}
+
+// ReservedLabelDomain is the label key domain the daemon reserves for
+// itself. User cluster labels must not use it.
+const ReservedLabelDomain = "kit.openshift.io/"
+
+// ValidateLabels enforces the Kubernetes label rules on cluster labels
+// and keeps the kit domain reserved.
+func ValidateLabels(labels map[string]string) error {
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		if strings.HasPrefix(key, ReservedLabelDomain) {
+			return fmt.Errorf("invalid label key %q: must not use the reserved domain %q", key, ReservedLabelDomain)
+		}
+		if errs := validation.IsQualifiedName(key); len(errs) > 0 {
+			return fmt.Errorf("invalid label key %q: %s", key, strings.Join(errs, "; "))
+		}
+		if errs := validation.IsValidLabelValue(labels[key]); len(errs) > 0 {
+			return fmt.Errorf("invalid value for label %q: %s", key, strings.Join(errs, "; "))
+		}
 	}
 	return nil
 }
